@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>VibeCheck - Mood & Learning</title>
+<style>
+    body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background: url('https://images.unsplash.com/photo-1604079623670-2b5f5ad63b97?auto=format&fit=crop&w=1350&q=80') no-repeat center center fixed;
+        background-size: cover;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 100vh;
+        margin: 0;
+        padding: 20px;
+        overflow: hidden;
+        transition: background-color 0.5s ease;
+    }
+    h2 {
+        margin-bottom: 20px;
+        color: #000;
+        text-shadow: 1px 1px 5px rgba(0,0,0,0.6);
+    }
+    #chatbox {
+        width: 100%;
+        max-width: 500px;
+        background: rgba(255,255,255,0.9);
+        border-radius: 15px;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+        padding: 15px;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        z-index: 1;
+    }
+    #messages {
+        height: 250px;
+        overflow-y: auto;
+        padding: 10px;
+        background: rgba(240,240,240,0.8);
+        border-radius: 10px;
+        margin-bottom: 10px;
+        scroll-behavior: smooth;
+    }
+    .user, .ai {
+        display: flex;
+        align-items: center;
+        margin: 5px 0;
+    }
+    .user { align-self: flex-end; }
+    .ai { align-self: flex-start; }
+
+    .avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        border: 2px solid #fff;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    }
+    .user .avatar { order: 2; margin-left: 10px; }
+    .ai .avatar { order: 1; margin-right: 10px; }
+
+    .message-bubble {
+        padding: 10px 15px;
+        border-radius: 20px;
+        max-width: 80%;
+    }
+    .user .message-bubble { background: #007bff; color: #fff; border-radius: 20px 20px 0 20px; }
+    .ai .message-bubble { color:#000; border-radius:20px 20px 20px 0; }
+
+    .Happy .message-bubble { background-color:#f1c40f; color:#000; }
+    .Sad .message-bubble { background-color:#3498db; }
+    .Angry .message-bubble { background-color:#e74c3c; }
+    .Excited .message-bubble { background-color:#9b59b6; }
+    .Neutral .message-bubble { background-color:#7f8c8d; }
+    .Game .message-bubble { background-color: #5d5d5d; color: #fff; }
+
+    input, button {
+        padding: 12px;
+        width: 100%;
+        border: none;
+        border-radius: 25px;
+        font-size:16px;
+        margin-top:5px;
+    }
+    input { margin-bottom:10px; box-shadow: inset 0 2px 5px rgba(0,0,0,0.1);}
+    button { background: linear-gradient(45deg,#ff7e5f,#feb47b); color:#fff; cursor:pointer; transition: all 0.3s ease;}
+    button:hover { transform: translateY(-2px); box-shadow:0 4px 12px rgba(0,0,0,0.2); }
+
+    .game-buttons {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        margin-top: 10px;
+    }
+
+    /* Floating emojis */
+    .emoji { position:absolute; opacity:0; animation: float linear infinite, fadePulse 4s ease-in-out infinite; user-select:none; }
+    @keyframes float {
+        0% { transform: translate(0px,0px) rotate(0deg); opacity:0; }
+        25% { opacity:0.7; }
+        50% { transform: translate(50px,-50px) rotate(180deg); }
+        75% { transform: translate(-50px,50px) rotate(270deg); }
+        100% { transform: translate(0px,0px) rotate(360deg); opacity:0; }
+    }
+    @keyframes fadePulse { 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.5); } }
+
+    /* Flashcards */
+    #flashcard {
+        width: 100%;
+        max-width: 500px;
+        background: rgba(255,255,255,0.95);
+        margin-top: 15px;
+        padding: 15px;
+        border-radius:15px;
+        text-align:center;
+        font-size:18px;
+        cursor:pointer;
+        box-shadow: 0 6px 15px rgba(0,0,0,0.2);
+        color: #000;
+        display: none; /* Initially hidden */
+    }
+    .flashcard-actions {
+        margin-top: 10px;
+    }
+    .flashcard-actions button {
+        width: auto;
+        padding: 8px 15px;
+        border-radius: 20px;
+        margin: 0 5px;
+    }
+
+    #avatar-selection {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        background: rgba(255,255,255,0.9);
+        padding: 10px;
+        border-radius: 10px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+    .avatar-row {
+        display: flex;
+        gap: 5px;
+    }
+    .avatar-option {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        cursor: pointer;
+        border: 2px solid transparent;
+        transition: border-color 0.2s ease;
+    }
+    .avatar-option.selected {
+        border-color: #007bff;
+    }
+</style>
+</head>
+<body>
+<h2>VibeCheck - Mood & Learning</h2>
+
+<div id="chatbox">
+    <div id="messages"></div>
+    <input type="text" id="messageInput" placeholder="Type your message...">
+    <div class="game-buttons">
+        <button id="clueButton" style="display: none;">Get a Clue</button>
+        <button id="newGameButton" style="display: none;">Play Again!</button>
+    </div>
+    <button onclick="sendMessage()">Send</button>
+</div>
+
+<div id="flashcard" onclick="nextFlashcard()">
+    <span id="flashcard-text">Click to see a flashcard</span>
+    <div class="flashcard-actions">
+        <button onclick="event.stopPropagation(); giveFeedback(1)">👍</button>
+        <button onclick="event.stopPropagation(); giveFeedback(-1)">👎</button>
+    </div>
+</div>
+
+<div id="avatar-selection">
+    <h4>Choose Avatar</h4>
+    <div class="avatar-row">
+        <img src="{{ url_for('static', filename='images/user1.svg') }}" class="avatar-option user-avatar-option" data-type="user" data-url="{{ url_for('static', filename='images/user1.svg') }}" alt="User Avatar 1">
+        <img src="{{ url_for('static', filename='images/user2.svg') }}" class="avatar-option user-avatar-option" data-type="user" data-url="{{ url_for('static', filename='images/user2.svg') }}" alt="User Avatar 2">
+    </div>
+    <hr>
+    <h4>AI Avatar</h4>
+    <div class="avatar-row">
+        <img src="{{ url_for('static', filename='images/ai1.svg') }}" class="avatar-option ai-avatar-option" data-type="ai" data-url="{{ url_for('static', filename='images/ai1.svg') }}" alt="AI Avatar 1">
+        <img src="{{ url_for('static', filename='images/ai2.svg') }}" class="avatar-option ai-avatar-option" data-type="ai" data-url="{{ url_for('static', filename='images/ai2.svg') }}" alt="AI Avatar 2">
+    </div>
+</div>
+
+<script>
+    const defaultUserAvatar = "{{ url_for('static', filename='images/user1.svg') }}";
+    const defaultAiAvatar = "{{ url_for('static', filename='images/ai1.svg') }}";
+    let currentUserAvatar = defaultUserAvatar;
+    let currentAiAvatar = defaultAiAvatar;
+    
+    document.addEventListener("DOMContentLoaded", () => {
+        const savedUserAvatar = localStorage.getItem('user_avatar');
+        if (savedUserAvatar) {
+            currentUserAvatar = savedUserAvatar;
+            const selectedUserAvatar = document.querySelector(`.user-avatar-option[data-url='${savedUserAvatar}']`);
+            if (selectedUserAvatar) selectedUserAvatar.classList.add('selected');
+        } else {
+            document.querySelector(`.user-avatar-option[data-url='${defaultUserAvatar}']`).classList.add('selected');
+        }
+
+        const savedAiAvatar = localStorage.getItem('ai_avatar');
+        if (savedAiAvatar) {
+            currentAiAvatar = savedAiAvatar;
+            const selectedAiAvatar = document.querySelector(`.ai-avatar-option[data-url='${savedAiAvatar}']`);
+            if (selectedAiAvatar) selectedAiAvatar.classList.add('selected');
+        } else {
+            document.querySelector(`.ai-avatar-option[data-url='${defaultAiAvatar}']`).classList.add('selected');
+        }
+    });
+
+    document.querySelectorAll('.avatar-option').forEach(img => {
+        img.addEventListener('click', () => {
+            const avatarType = img.dataset.type;
+            const avatarUrl = img.dataset.url;
+            
+            document.querySelectorAll(`.${avatarType}-avatar-option`).forEach(option => option.classList.remove('selected'));
+            img.classList.add('selected');
+            
+            if (avatarType === 'user') {
+                currentUserAvatar = avatarUrl;
+                localStorage.setItem('user_avatar', avatarUrl);
+            } else {
+                currentAiAvatar = avatarUrl;
+                localStorage.setItem('ai_avatar', avatarUrl);
+            }
+        });
+    });
+
+    const emojis = ["😊","😢","😡","🤩","😐"];
+    let currentFlashcardIndex = 0;
+    let currentFlashcards = [];
+
+    function createEmoji() {
+        const emoji = document.createElement("div");
+        emoji.className = "emoji";
+        emoji.textContent = emojis[Math.floor(Math.random()*emojis.length)];
+        emoji.style.left = Math.random()*100+"vw";
+        emoji.style.top = Math.random()*100+"vh";
+        emoji.style.fontSize = 40+Math.random()*40+"px";
+        emoji.style.animationDuration = 6+Math.random()*6+"s";
+        document.body.appendChild(emoji);
+        setTimeout(()=>emoji.remove(), 12000);
+    }
+    setInterval(createEmoji, 500);
+
+    function appendMessage(sender, text, moodClass = null) {
+        const messagesDiv = document.getElementById("messages");
+        const div = document.createElement("div");
+        div.className = sender;
+        const avatar = document.createElement("img");
+        avatar.className = "avatar";
+        avatar.src = sender === 'user' ? currentUserAvatar : currentAiAvatar;
+        
+        const messageBubble = document.createElement("div");
+        messageBubble.className = "message-bubble";
+        messageBubble.innerHTML = text;
+        
+        div.appendChild(avatar);
+        div.appendChild(messageBubble);
+
+        if (moodClass) {
+            messageBubble.classList.add(moodClass);
+        }
+
+        messagesDiv.appendChild(div);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    function playMoodSound(mood) {
+        let audioSrc = "";
+        switch(mood.toLowerCase()){
+            case "happy": audioSrc = "{{ url_for('static', filename='sounds/happy.mp3') }}"; break;
+            case "sad": audioSrc = "{{ url_for('static', filename='sounds/sad.mp3') }}"; break;
+            case "angry": audioSrc = "{{ url_for('static', filename='sounds/angry.mp3') }}"; break;
+            case "excited": audioSrc = "{{ url_for('static', filename='sounds/excited.mp3') }}"; break;
+            default: audioSrc = "{{ url_for('static', filename='sounds/neutral.mp3') }}";
+        }
+        const audio = new Audio(audioSrc);
+        audio.play().catch(e => console.error("Audio playback failed:", e));
+    }
+
+    function changeTheme(mood) {
+        const body = document.body;
+        const moodColors = {
+            "happy": "#fff9c4",
+            "sad": "#90caf9",
+            "angry": "#ef9a9a",
+            "excited": "#ce93d8",
+            "neutral": "#cfd8dc",
+            "game": "#5d5d5d"
+        };
+        body.style.backgroundColor = moodColors[mood.toLowerCase()] || moodColors["neutral"];
+    }
+
+    function updateGameControls(flashcardStatus) {
+        const flashcard = document.getElementById("flashcard");
+        const clueButton = document.getElementById("clueButton");
+        const newGameButton = document.getElementById("newGameButton");
+        
+        if (flashcardStatus === "Game Active") {
+            clueButton.style.display = "inline-block";
+            newGameButton.style.display = "none";
+            flashcard.style.display = "none";
+        } else if (flashcardStatus === "Game Over") {
+            clueButton.style.display = "none";
+            newGameButton.style.display = "inline-block";
+            flashcard.style.display = "none";
+        } else {
+            clueButton.style.display = "none";
+            newGameButton.style.display = "none";
+            flashcard.style.display = "block";
+        }
+    }
+
+    function sendMessage(messageOverride = null) {
+        const input = document.getElementById("messageInput");
+        const message = messageOverride || input.value.trim();
+        if (!message) return;
+        
+        appendMessage("user", message);
+        input.value = "";
+        
+        fetch("/chat", {
+            method: "POST", 
+            headers: {"Content-Type": "application/json"}, 
+            body: JSON.stringify({ message })
+        })
+        .then(res => res.json())
+        .then(data => {
+            const moodClass = data.mood.split(" ")[0];
+            
+            if (data.reply) {
+                appendMessage("ai", data.reply, moodClass);
+            }
+            if (data.flashcard && data.flashcard.startsWith("Tip") || data.flashcard.startsWith("Fact") || data.flashcard.startsWith("Did you know")) {
+                document.getElementById("flashcard-text").textContent = data.flashcard;
+            } else {
+                document.getElementById("flashcard-text").textContent = "Click here to see a flashcard!";
+            }
+            
+            updateGameControls(data.flashcard);
+            playMoodSound(moodClass);
+            changeTheme(moodClass);
+        })
+        .catch(err => {
+            appendMessage("ai", "Sorry, something went wrong.", "Neutral");
+        });
+    }
+
+    // Set up event listeners for the new buttons
+    document.getElementById("clueButton").addEventListener("click", () => sendMessage("clue"));
+    document.getElementById("newGameButton").addEventListener("click", () => sendMessage("play"));
+
+    // The flashcard functionality is separate and doesn't need to send a message to the chatbot
+    function nextFlashcard() {
+        const flashcardText = document.getElementById("flashcard-text").textContent;
+        // This is where you would cycle through flashcards if you had multiple.
+    }
+
+    function giveFeedback(feedback) {
+        const flashcardText = document.getElementById("flashcard-text").textContent;
+        console.log(`Feedback for "${flashcardText}": ${feedback === 1 ? 'Liked' : 'Disliked'}`);
+        alert('Thanks for your feedback! This feature is being developed.');
+    }
+</script>
+</body>
+</html>
